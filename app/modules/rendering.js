@@ -14,6 +14,7 @@ export default class Rendering {
     this._cellSize = 13;
     this._snakeSprites = [];
     this._antSprite = null;
+    this._lastSegments = [];
   }
 
   /**
@@ -54,6 +55,7 @@ export default class Rendering {
   renderField(snakeSegments = []) {
     const { _board: board } = this._game;
 
+    this._lastSegments = snakeSegments;
     this._cellSize = this._measureCellSize();
 
     for (let y = 0; y < board.height; y++) {
@@ -73,6 +75,14 @@ export default class Rendering {
     }
 
     this._renderEntities(snakeSegments);
+  }
+
+  /**
+   * Re-render the base layer while keeping the current entity sprites
+   * (used when changing settings mid-game, e.g. wall frequency).
+   */
+  refreshBase() {
+    this.renderField(this._lastSegments);
   }
 
   _renderEntities(snakeSegments) {

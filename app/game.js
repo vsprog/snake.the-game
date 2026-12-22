@@ -1,7 +1,7 @@
 import Board from './components/board.js';
 import '../node_modules/hammerjs/hammer.js';
 
-import { GAME_CONFIG, WALL_CONFIG, BONUS_CONFIG } from './config.js';
+import { GAME_CONFIG, DIFFICULTIES, DEFAULT_DIFFICULTY, BONUS_CONFIG } from './config.js';
 import Rendering from './modules/rendering.js';
 import Input from './modules/input.js';
 import Score from './modules/score.js';
@@ -9,10 +9,13 @@ import GameLoop from './modules/game-loop.js';
 import GameState from './modules/game-state.js';
 import BoardGenerator from './modules/board-generator.js';
 import BonusManager from './modules/bonus-manager.js';
+import Leaderboard from './modules/leaderboard.js';
 
 /**
- * Game orchestrator: owns the shared state (board, entities, score, tick time)
- * and wires the modules together.
+ * Game orchestrator: owns the shared state (board, entities, score, lives,
+ * tick time, difficulty, round state) and wires the modules together.
+ *
+ * Round states: 'menu' | 'running' | 'paused' | 'dead'.
  */
 export default class Game {
   constructor() {
@@ -21,10 +24,14 @@ export default class Game {
     this._score = 0;
     this._lives = GAME_CONFIG.lives;
     this._threadIds = [];
-    this._isStopped = false;
+    this._state = 'menu';
+    this._difficulty = DEFAULT_DIFFICULTY;
     this._freezeAntTimer = null;
 
+    this._applyDifficulty(DEFAULT_DIFFICULTY);
+
     this._rendering = new Rendering(this);
+    this._leaderboard = new Leaderboard();
     this._input = new Input(this);
     this._scoreModule = new Score(this);
     this._gameLoop = new GameLoop(this);
@@ -34,8 +41,11 @@ export default class Game {
 
     this._rendering.renderBoard();
     this._gameState.reset();
+    this._rendering.renderField([]);
     this._input.initEventListeners();
-    this._startThreads();
+    this._leaderboard.render();
+    this._renderDifficultySelection();
+    this._setState('menu');
   }
 
   _createBoard() {
@@ -50,10 +60,115 @@ export default class Game {
   }
 
   /**
+   * Pick a difficulty preset. Applied when a round starts (and immediately
+   * for the ant's starting vision, which is read on spawn).
+   */
+  selectDifficulty(key) {
+    if (!DIFFICULTIES[key]) return;
+
+    this._difficulty = key;
+    this._applyDifficulty(key);
+    this._renderDifficultySelection();
+  }
+
+  _applyDifficulty(key) {
+    const preset = DIFFICULTIES[key] || DIFFICULTIES[DEFAULT_DIFFICULTY];
+
+    this._wallFrequency = preset.wallFrequency;
+    this._antSpeedFactor = preset.antSpeedFactor;
+    this._antVisibleRatio = preset.antVisibleRatio;
+  }
+
+  /**
+   * Start a fresh round from the main menu.
+   */
+  startGame() {
+    this._stopThreads();
+
+    this._score = 0;
+    this._lives = GAME_CONFIG.lives;
+    this._time = GAME_CONFIG.tickMs;
+
+    this._gameState.reset();
+    this._rendering.renderField([]);
+    this._setState('running');
+    this._startThreads();
+  }
+
+  /**
+   * Pause/resume an active round.
+   */
+  togglePause() {
+    if (this._state === 'running') {
+      this._stopThreads();
+      this._setState('paused');
+    } else if (this._state === 'paused') {
+      this._setState('running');
+      this._startThreads();
+    }
+  }
+
+  /**
+   * Finish the round: save the result to the leaderboard and show the
+   * game-over layer.
+   */
+  endRound() {
+    this._stopThreads();
+
+    this._leaderboard.add({ score: this._score, difficulty: this._difficulty });
+    this._leaderboard.render();
+
+    const finalScore = document.querySelector('.layer__score');
+    if (finalScore) finalScore.innerText = `Очки: ${this._score}`;
+
+    this._score = 0;
+    this._snake = null;
+    this._rendering.resetEntities();
+    this._scoreModule.update();
+    this._setState('dead');
+  }
+
+  /**
+   * Leave the game-over layer and return to the main menu.
+   */
+  returnToMenu() {
+    this._stopThreads();
+
+    this._score = 0;
+    this._gameState.reset();
+    this._rendering.renderField([]);
+    this._leaderboard.render();
+    this._setState('menu');
+  }
+
+  _setState(state) {
+    this._state = state;
+
+    this._toggleElement('.container__menu', state === 'menu');
+    this._toggleElement('.container__layer_pause', state === 'paused');
+    this._toggleElement('.container__layer_death', state === 'dead');
+  }
+
+  _toggleElement(selector, visible) {
+    const element = document.querySelector(selector);
+
+    if (element) element.classList.toggle('hidden', !visible);
+  }
+
+  _renderDifficultySelection() {
+    document.querySelectorAll('.difficulty-btn').forEach(button => {
+      button.classList.toggle(
+        'is-active',
+        button.dataset.difficulty === this._difficulty
+      );
+    });
+  }
+
+  /**
    * Change snake direction, ignoring 180° reversals.
    */
   setDirection(direction) {
-    if (!this._snake) return;
+    if (this._state !== 'running' || !this._snake) return;
 
     const opposite = { Up: 'Down', Down: 'Up', Left: 'Right', Right: 'Left' };
 
@@ -127,19 +242,18 @@ export default class Game {
   }
 
   /**
-   * Redraw walls only on configured score multiples.
+   * Redraw walls only on configured score multiples. A frequency of 0
+   * removes walls instead.
    */
   _drawWall() {
-    if (this._score % this._getFrequency() !== 0) return;
+    if (this._wallFrequency <= 0) {
+      this._boardGenerator.clearWalls();
+      return;
+    }
+
+    if (this._score % this._wallFrequency !== 0) return;
 
     this._boardGenerator.redrawWalls();
-  }
-
-  _getFrequency() {
-    const input = document.querySelector('.frequency-input');
-    const value = Number(input && input.value);
-
-    return value > 0 ? value : WALL_CONFIG.defaultFrequency;
   }
 
   _updateScore() {
@@ -148,33 +262,5 @@ export default class Game {
 
   _renderField(snakeSegments = []) {
     this._rendering.renderField(snakeSegments);
-  }
-
-  /**
-   * Single entry point for pause/resume/game-over.
-   * Toggles the stopped flag and shows/hides the matching overlay.
-   */
-  toggleGame(reason = 'pause') {
-    this._isStopped = !this._isStopped;
-
-    const banner = document.querySelector(`.container__layer_${reason}`);
-    const banners = document.querySelectorAll('.container__layer');
-
-    if (!this._snake) {
-      this._gameState.reset();
-      console.clear();
-    }
-
-    if (reason === 'death') {
-      this._time = GAME_CONFIG.tickMs;
-    }
-
-    if (this._isStopped) {
-      if (banner) banner.classList.remove('hidden');
-      this._stopThreads();
-    } else {
-      this._startThreads();
-      banners.forEach(b => b.classList.add('hidden'));
-    }
   }
 }

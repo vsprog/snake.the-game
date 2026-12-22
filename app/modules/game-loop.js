@@ -11,9 +11,11 @@ export default class GameLoop {
   start() {
     this.stop();
 
+    const antInterval = this._game._time * this._game._antSpeedFactor;
+
     this._game._threadIds = [
       setInterval(() => this._gameTick(), this._game._time),
-      setInterval(() => this._aiTick(), this._game._time),
+      setInterval(() => this._aiTick(), antInterval),
     ];
   }
 

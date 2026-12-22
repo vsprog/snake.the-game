@@ -67,7 +67,7 @@ export default class BoardGenerator {
    * Clear walls and generate a fresh random set.
    */
   redrawWalls() {
-    this._clearWalls();
+    this.clearWalls();
 
     let currentWall = 0;
     const wallCount = randomRange(WALL_CONFIG.maxCount, WALL_CONFIG.minCount);
@@ -82,7 +82,7 @@ export default class BoardGenerator {
     }
   }
 
-  _clearWalls() {
+  clearWalls() {
     for (let y = 0; y < this._board.height; y++) {
       for (let x = 0; x < this._board.width; x++) {
         this._board.getCell(y, x).wall = 0;

@@ -20,9 +20,10 @@ export default class GameState {
     const game = this._game;
 
     game._lives = GAME_CONFIG.lives;
+    this._deathCount = 0;
 
     game._snake = this._createSnake();
-    game._ant = new Ant(0, 0);
+    game._ant = this._createAnt();
     this._clearFreezeTimer();
     game._rendering.resetEntities();
 
@@ -64,11 +65,7 @@ export default class GameState {
       return;
     }
 
-    game.toggleGame('death');
-    game._score = 0;
-    game._snake = null;
-    game._rendering.resetEntities();
-    game._scoreModule.update();
+    game.endRound();
   }
 
   /**
@@ -96,9 +93,20 @@ export default class GameState {
     if (center.bonus) center.bonus = null;
 
     game._snake = this._createSnake();
-    game._ant = new Ant(0, 0);
+    game._ant = this._createAnt();
     this._clearFreezeTimer();
     game._rendering.resetEntities();
+  }
+
+  /**
+   * Spawn the ant with the difficulty preset's starting vision radius.
+   */
+  _createAnt() {
+    const ant = new Ant(0, 0);
+
+    ant.visibleRatio = this._game._antVisibleRatio;
+
+    return ant;
   }
 
   _createSnake() {
