@@ -1,6 +1,9 @@
-import Fsm from "./fsm.js";
 import Lee from "./lee.js";
 import { ANT_CONFIG } from "../config.js";
+import StateMachine from "../ai/state-machine.js";
+import PatrolState from "../ai/patrol-state.js";
+import HuntState from "../ai/hunt-state.js";
+import FreezeState from "../ai/freeze-state.js";
 
 export default class Ant {
     constructor(coordX, coordY) {
@@ -50,89 +53,71 @@ export default class Ant {
 
     updateState(board) {
         this._gameField = board;
-        this._brain.update();
+        this._stateMachine.update();
+    }
+
+    /**
+     * Switch the active AI state by name ('patrol' | 'hunt' | 'freeze').
+     */
+    changeState(name) {
+        const state = this._states[name];
+        if (state) {
+            this._stateMachine.change(state);
+        }
+    }
+
+    /**
+     * Coordinates for the next patrol step (around the perimeter).
+     */
+    nextPatrolCoords() {
+        return this._moveCounterclockwise();
+    }
+
+    /**
+     * Coordinates for the next hunt step (shortest path to the snake).
+     */
+    nextHuntCoords() {
+        const snakeCoords = this._getFullSnakeCoords();
+        if (!snakeCoords.length) return null;
+
+        const target = this._findMinDistanceToCellInCoordsArray(snakeCoords);
+        return this._findTheWay(target);
     }
 
     _initBrains() {
-        this._brain = new Fsm();
-        this._brain.pushState(this._patrol.bind(this));
-
         this._leftHemisphere = new Lee([]);
+        this._states = {
+            patrol: new PatrolState(),
+            hunt: new HuntState(),
+            freeze: new FreezeState(),
+        };
+        this._stateMachine = new StateMachine(this);
+        this._stateMachine.change(this._states.patrol);
     }
 
     _reflectCoordinates(a, b) {
-        return a === b ? b : a === (b-1) ? (b+1) : (b-1);
-    }
-
-    /* патрулировать */
-    _patrol() {
-        if(this.isFrozen) {
-            this._brain.popState();
-            this._brain.pushState(this._freeze.bind(this));
-            return;
-        }
-
-        if(this.isSnakeNear) {
-            this._brain.popState();
-            this._brain.pushState(this._hunt.bind(this));
-            return;
-        }
-
-        let newCoords = this._moveCounterclockwise();
-        this.move(newCoords[0], newCoords[1], false);
-    }
-
-    /* охотиться */
-    _hunt() {
-        if(this.isFrozen) {
-            this._brain.popState();
-            this._brain.pushState(this._freeze.bind(this));
-            return;
-        }
-
-        let snakeCoordsArray = this._getFullSnakeCoords();
-        let minDistToSnakeCoord = this._findMinDistanceToCellInCoordsArray(snakeCoordsArray);
-        let newCoords = this._findTheWay(minDistToSnakeCoord);
-
-        this.move(newCoords[0], newCoords[1], false);
-    }
-
-    /* замереть на время действия бонуса */
-    _freeze() {
-        if(this.isSnakeNear) {
-            this._brain.popState();
-            this._brain.pushState(this._hunt.bind(this));
-        } else {
-            this._brain.popState();
-            this._brain.pushState(this._patrol.bind(this));
-        }
-
-    }
-
-    /* убегать от змеи/курсора */
-    _runAway() {
-
+        return a === b ? b : a === (b - 1) ? (b + 1) : (b - 1);
     }
 
     _findTheWay(distCoords) {
+        if (!distCoords) return null;
+
         this._leftHemisphere.matrix = this._convertGameFieldToMatrix();
-        let pathToDist = this._leftHemisphere.pathFinder(this.coordY, this.coordX, distCoords[0], distCoords[1]);
+        const path = this._leftHemisphere.pathFinder(
+            this.coordY,
+            this.coordX,
+            distCoords[0],
+            distCoords[1]
+        );
 
-        // if(!pathToDist || !~this._leftHemisphere.distance) {
-        //   return;
-        // }
-
-        return pathToDist[0];
+        return path && path.length ? path[0] : null;
     }
 
-    _convertGameFieldToMatrix(){
-        let result = this._gameField.pasture.map(row => row.map(c => c.wall ?  -1 : 0));
-        //let transpose = m => m[0].map((x,i) => m.map(a => a[i]));
-        return result;
+    _convertGameFieldToMatrix() {
+        return this._gameField.pasture.map(row => row.map(c => (c.wall ? -1 : 0)));
     }
 
     _findMinDistanceToCellInCoordsArray(coords) {
-        //return coords[0];
         let distCoords = coords.reduce((acc, curr) => {
             let dist = this._heuristic(curr[0], curr[1], this.coordX, this.coordY);
             acc[dist] = curr;
@@ -154,30 +139,26 @@ export default class Ant {
         let matrix = this._convertGameFieldToMatrix();
 
         while (this.coordY === row && this.coordX === col) {
-            switch(this.dim) {
+            switch (this.dim) {
                 case 0:
-                    if ((matrix[row+1] && matrix[row+1][col] !== 0) || ++row === this._gameField.height - 1)
+                    if ((matrix[row + 1] && matrix[row + 1][col] !== 0) || ++row === this._gameField.height - 1)
                         ++this.dim;
-
                     break;
                 case 1:
-                    if ((matrix[row] && matrix[row][col+1] !== 0) || ++col === this._gameField.width - 1)
+                    if ((matrix[row] && matrix[row][col + 1] !== 0) || ++col === this._gameField.width - 1)
                         ++this.dim;
-
                     break;
                 case 2:
-                    if ((matrix[row-1] && matrix[row-1][col] !== 0) || --row === 0)
+                    if ((matrix[row - 1] && matrix[row - 1][col] !== 0) || --row === 0)
                         ++this.dim;
-     
                     break;
                 case 3:
-                    if ((matrix[row] && matrix[row][col-1] !== 0) || --col === 0)
+                    if ((matrix[row] && matrix[row][col - 1] !== 0) || --col === 0)
                         this.dim = 0;
-
                     break;
             }
         }
-        
+
         return [row, col];
     }
 
@@ -185,7 +166,7 @@ export default class Ant {
         let result = [];
         this._gameField.pasture.forEach((row, j) => {
             row.forEach((c, i) => {
-                if(c.snake > 0) {
+                if (c.snake > 0) {
                     result.push([j, i]);
                 }
             });
@@ -193,5 +174,4 @@ export default class Ant {
 
         return result;
     }
-
 }

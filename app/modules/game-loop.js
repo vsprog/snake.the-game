@@ -38,9 +38,11 @@ export default class GameLoop {
     }
 
     game._collectApple();
+    game._collectBonus();
     game._updateScore();
-    this._syncSnake();
-    game._renderField();
+    const snakeSegments = this._syncSnake();
+    game._bonusManager.update();
+    game._renderField(snakeSegments);
   }
 
   _aiTick() {
@@ -51,11 +53,37 @@ export default class GameLoop {
     game._ant.sense(game._board);
   }
 
+  /**
+   * Mark the snake head, collect head-to-tail segments for rendering and
+   * advance the trail countdown (kept out of rendering so rendering is
+   * side-effect free).
+   */
   _syncSnake() {
     const game = this._game;
-    const head = game._board.getCell(game._snake.coordY, game._snake.coordX);
+    const board = game._board;
+    const head = board.getCell(game._snake.coordY, game._snake.coordX);
 
     if (head) head.snake = game._snake.length;
+
+    const cells = [];
+
+    for (let y = 0; y < board.height; y++) {
+      for (let x = 0; x < board.width; x++) {
+        const cell = board.getCell(y, x);
+        if (cell.snake > 0) cells.push({ x, y, value: cell.snake });
+      }
+    }
+
+    cells.sort((a, b) => b.value - a.value);
+
+    for (let y = 0; y < board.height; y++) {
+      for (let x = 0; x < board.width; x++) {
+        const cell = board.getCell(y, x);
+        if (cell.snake > 0) cell.snake--;
+      }
+    }
+
+    return cells.map(({ x, y }) => ({ x, y }));
   }
 
   _syncAnt() {

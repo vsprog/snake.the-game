@@ -1,13 +1,14 @@
 import Board from './components/board.js';
 import '../node_modules/hammerjs/hammer.js';
 
-import { GAME_CONFIG, WALL_CONFIG } from './config.js';
+import { GAME_CONFIG, WALL_CONFIG, BONUS_CONFIG } from './config.js';
 import Rendering from './modules/rendering.js';
 import Input from './modules/input.js';
 import Score from './modules/score.js';
 import GameLoop from './modules/game-loop.js';
 import GameState from './modules/game-state.js';
 import BoardGenerator from './modules/board-generator.js';
+import BonusManager from './modules/bonus-manager.js';
 
 /**
  * Game orchestrator: owns the shared state (board, entities, score, tick time)
@@ -18,6 +19,7 @@ export default class Game {
     this._board = this._createBoard();
     this._time = GAME_CONFIG.tickMs;
     this._score = 0;
+    this._lives = GAME_CONFIG.lives;
     this._threadIds = [];
     this._isStopped = false;
     this._freezeAntTimer = null;
@@ -27,6 +29,7 @@ export default class Game {
     this._scoreModule = new Score(this);
     this._gameLoop = new GameLoop(this);
     this._boardGenerator = new BoardGenerator(this._board);
+    this._bonusManager = new BonusManager(this);
     this._gameState = new GameState(this);
 
     this._rendering.renderBoard();
@@ -74,26 +77,53 @@ export default class Game {
 
     head.apple = 0;
     this._snake.length++;
-    this._score++;
+    this._addScore(1);
 
     this._boardGenerator.placeApple();
-    this._freezeAnt();
-    this._scoreModule.onAppleCollected();
     this._drawWall();
+  }
+
+  _collectBonus() {
+    const head = this._board.getCell(this._snake.coordY, this._snake.coordX);
+
+    if (!head || !head.bonus) return;
+
+    const type = head.bonus;
+
+    if (this._bonusManager.collect(type)) {
+      this._applyBonus(type);
+    }
+  }
+
+  _applyBonus(type) {
+    if (type === 'golden') {
+      this._snake.length++;
+      this._addScore(BONUS_CONFIG.types.golden.points);
+      this._drawWall();
+    } else if (type === 'snowflake') {
+      this._freezeAnt(BONUS_CONFIG.types.snowflake.freezeMs);
+    }
+  }
+
+  _addScore(points) {
+    const previousScore = this._score;
+
+    this._score += points;
+    this._scoreModule.onScoreIncreased(previousScore, points);
   }
 
   /**
    * Freeze the ant for a fixed duration. Restarting the timer on repeated
-   * apples is safer than toggling a boolean that could get stuck.
+   * snowflakes is safer than toggling a boolean that could get stuck.
    */
-  _freezeAnt() {
+  _freezeAnt(durationMs) {
     const ant = this._ant;
 
     ant.isFrozen = true;
     clearTimeout(this._freezeAntTimer);
     this._freezeAntTimer = setTimeout(() => {
       ant.isFrozen = false;
-    }, GAME_CONFIG.freezeMs);
+    }, durationMs);
   }
 
   /**
@@ -116,8 +146,8 @@ export default class Game {
     this._scoreModule.update();
   }
 
-  _renderField() {
-    this._rendering.renderField();
+  _renderField(snakeSegments = []) {
+    this._rendering.renderField(snakeSegments);
   }
 
   /**

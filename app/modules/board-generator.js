@@ -15,6 +15,34 @@ export default class BoardGenerator {
    * Place one apple on a free cell.
    */
   placeApple() {
+    const cell = this._findFreeCell(c =>
+      !c.snake && !c.ant && !c.wall && !c.apple && !c.bonus
+    );
+
+    if (cell) cell.apple = 1;
+  }
+
+  /**
+   * Place a bonus of the given type on a free cell.
+   * @param {string} type - 'golden' | 'snowflake'
+   * @returns {Cell|null} The cell the bonus was placed on
+   */
+  placeBonus(type) {
+    const cell = this._findFreeCell(c =>
+      !c.snake && !c.ant && !c.wall && !c.apple && !c.bonus
+    );
+
+    if (!cell) return null;
+
+    cell.bonus = type;
+    return cell;
+  }
+
+  /**
+   * Pick a random free cell matching predicate, with a linear-scan fallback
+   * for nearly full boards.
+   */
+  _findFreeCell(predicate) {
     const board = this._board;
 
     for (let attempt = 0; attempt < board.width * board.height; attempt++) {
@@ -22,22 +50,17 @@ export default class BoardGenerator {
       const y = randomRange(board.height - 1);
       const cell = board.getCell(y, x);
 
-      if (cell && !cell.snake && !cell.ant && !cell.wall) {
-        cell.apple = 1;
-        return;
-      }
+      if (cell && predicate(cell)) return cell;
     }
 
-    // Fallback for a nearly full board: first free cell.
     for (let y = 0; y < board.height; y++) {
       for (let x = 0; x < board.width; x++) {
         const cell = board.getCell(y, x);
-        if (cell && !cell.snake && !cell.ant && !cell.wall) {
-          cell.apple = 1;
-          return;
-        }
+        if (cell && predicate(cell)) return cell;
       }
     }
+
+    return null;
   }
 
   /**

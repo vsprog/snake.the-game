@@ -1,7 +1,7 @@
 export default class Lee {
-    construcor(matrix) {
+    constructor(matrix) {
         this.matrix = matrix;
-        this.distance;
+        this.distance = undefined;
     }
 
     /**

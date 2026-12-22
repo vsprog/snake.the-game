@@ -1,5 +1,5 @@
 /**
- * Game state module: initialisation/reset, death detection and game over.
+ * Game state module: initialisation/reset, death detection, lives and game over.
  */
 
 import Snake from '../components/snake.js';
@@ -13,26 +13,24 @@ export default class GameState {
   }
 
   /**
-   * Start or restart a round: recreate entities, clear the field,
-   * place a new apple and walls.
+   * Start or restart a full round: reset lives, recreate entities,
+   * clear the field, place a new apple and walls, reset bonus schedule.
    */
   reset() {
     const game = this._game;
 
-    game._snake = new Snake(
-      Math.floor(game._board.width / 2),
-      Math.floor(game._board.height / 2),
-      GAME_CONFIG.startLength,
-      'Up'
-    );
-    game._ant = new Ant(0, 0);
+    game._lives = GAME_CONFIG.lives;
 
-    clearTimeout(game._freezeAntTimer);
-    game._freezeAntTimer = null;
+    game._snake = this._createSnake();
+    game._ant = new Ant(0, 0);
+    this._clearFreezeTimer();
+    game._rendering.resetEntities();
 
     this._clearField();
     game._boardGenerator.placeApple();
     game._drawWall();
+    game._bonusManager.reset();
+    game._scoreModule.update();
   }
 
   /**
@@ -50,7 +48,7 @@ export default class GameState {
   }
 
   /**
-   * Apply death side effects and end the round.
+   * Handle collision: lose a life and respawn, or end the round at 0 lives.
    */
   handleDeath() {
     const game = this._game;
@@ -58,9 +56,67 @@ export default class GameState {
     this._deathCount++;
     game._scoreModule.onPlayerDied(this._deathCount);
 
+    game._lives--;
+
+    if (game._lives > 0) {
+      this._respawn();
+      game._scoreModule.updateLives();
+      return;
+    }
+
     game.toggleGame('death');
     game._score = 0;
     game._snake = null;
+    game._rendering.resetEntities();
+    game._scoreModule.update();
+  }
+
+  /**
+   * Respawn entities after losing a life, keeping score, walls and bonuses.
+   */
+  _respawn() {
+    const game = this._game;
+    const board = game._board;
+    const centerX = Math.floor(board.width / 2);
+    const centerY = Math.floor(board.height / 2);
+
+    // Remove old snake and ant markers.
+    for (let y = 0; y < board.height; y++) {
+      for (let x = 0; x < board.width; x++) {
+        const cell = board.getCell(y, x);
+        cell.snake = 0;
+        cell.ant = 0;
+      }
+    }
+
+    // Make sure the spawn cell is usable.
+    const center = board.getCell(centerY, centerX);
+    if (center.wall) center.wall = 0;
+    if (center.apple) center.apple = 0;
+    if (center.bonus) center.bonus = null;
+
+    game._snake = this._createSnake();
+    game._ant = new Ant(0, 0);
+    this._clearFreezeTimer();
+    game._rendering.resetEntities();
+  }
+
+  _createSnake() {
+    const board = this._game._board;
+
+    return new Snake(
+      Math.floor(board.width / 2),
+      Math.floor(board.height / 2),
+      GAME_CONFIG.startLength,
+      'Up'
+    );
+  }
+
+  _clearFreezeTimer() {
+    const game = this._game;
+
+    clearTimeout(game._freezeAntTimer);
+    game._freezeAntTimer = null;
   }
 
   _clearField() {
@@ -72,6 +128,7 @@ export default class GameState {
         cell.snake = 0;
         cell.apple = 0;
         cell.ant = 0;
+        cell.bonus = null;
       }
     }
   }

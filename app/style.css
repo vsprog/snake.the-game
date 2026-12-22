@@ -10,12 +10,18 @@
     font-family: Helvetica, Arial, Helvetica, sans-serif;
 }
 
-#score {
-    margin-top: .5em;
-    margin-bottom: 1em;
-
+#score, #lives {
     font-size: 20px;
     font-weight: 600;
+}
+
+#score {
+    margin-top: .5em;
+}
+
+#lives {
+    margin-bottom: 1em;
+    color: rgb(250, 50, 50);
 }
 
 .container__layer {
@@ -29,12 +35,12 @@
 }
 
 .container__layer_pause {
-    background: url(assets/pause.jpg) no-repeat center;
+    background: url(./assets/pause.jpg) no-repeat center;
     background-size: cover;
 }
 
 .container__layer_death {
-    background: url(assets/end.jpg) no-repeat center;
+    background: url(./assets/end.jpg) no-repeat center;
     background-size: cover;
 }
 
@@ -42,11 +48,59 @@
     display: none;
 }
 
+.container__board {
+    position: relative;
+}
+
 .container__board:after {
     display: block;
     clear: both;
 
     content: "";
+}
+
+/* Animated entity layer: sprites glide between grid cells. */
+.entity-layer {
+    position: absolute;
+    z-index: 10;
+    top: 0;
+    left: 0;
+
+    width: 100%;
+    height: 100%;
+
+    pointer-events: none;
+}
+
+.entity {
+    position: absolute;
+    top: 0;
+    left: 0;
+
+    width: var(--cell-size, 13px);
+    height: var(--cell-size, 13px);
+
+    transition: transform var(--entity-duration, 200ms) linear;
+    will-change: transform;
+}
+
+.entity_snake {
+    z-index: 1;
+
+    background-color: rgb(50, 150, 50);
+    box-shadow: 0 0 30px 3px rgb(50, 150, 50);
+}
+
+.entity_ant {
+    z-index: 2;
+
+    background-color: rgb(98, 35, 182);
+    box-shadow: 0 0 30px 7px rgb(98, 35, 182);
+}
+
+.entity_ant.frozen {
+    background-color: lightskyblue;
+    box-shadow: none;
 }
 
 .cell {
@@ -61,22 +115,6 @@
 
 .cell_field {
     background-color: black;
-}
-
-.cell_snake {
-    position: relative;
-    z-index: 9;
-
-    background-color: rgb(50, 150, 50);
-    box-shadow: 0 0 30px 3px rgb(50, 150, 50);
-}
-
-.cell_ant {
-    position: relative;
-    z-index: 9;
-
-    background-color: rgb(98, 35, 182);
-    box-shadow: 0 0 30px 7px rgb(98, 35, 182);
 }
 
 .cell_wall {
@@ -94,7 +132,7 @@
     background-color: rgb(250, 50, 50);
 }
 
-.cell_bonus {
+.cell_bonus_golden {
     position: relative;
     z-index: 9;
 
@@ -104,9 +142,25 @@
     background-color: #ffd700;
 }
 
-.frozen {
-    background-color: lightskyblue;
-    box-shadow: none;
+.cell_bonus_snowflake {
+    position: relative;
+    z-index: 9;
+
+    animation: blink-snow 1.2s infinite;
+
+    background-color: #9fe8ff;
+    box-shadow: 0 0 8px 2px #9fe8ff;
+}
+
+.cell_bonus_snowflake::after {
+    display: block;
+
+    color: #fff;
+    font-size: 10px;
+    line-height: 11px;
+    text-align: center;
+
+    content: "❄";
 }
 
 .container__frequency {
@@ -144,6 +198,18 @@
     }
     to {
         box-shadow: 0 0 4px 4px rgb(255, 215, 0);
+    }
+}
+
+@keyframes blink-snow {
+    from {
+        box-shadow: 0 0 4px 2px #9fe8ff;
+    }
+    50% {
+        box-shadow: 0 0 10px 4px #fff;
+    }
+    to {
+        box-shadow: 0 0 4px 2px #9fe8ff;
     }
 }
 
