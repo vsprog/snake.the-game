@@ -1,5 +1,6 @@
 import Fsm from "./fsm.js";
 import Lee from "./lee.js";
+import { ANT_CONFIG } from "../config.js";
 
 export default class Ant {
     constructor(coordX, coordY) {
@@ -11,10 +12,30 @@ export default class Ant {
         this.isRunning = false;
         this.isFrozen = false;
         this.isSnakeNear = false;
-        this.visibleRatio = 15;
+        this.visibleRatio = ANT_CONFIG.visibleRatio;
         this.dim = 0;
 
         this._initBrains();
+    }
+
+    /**
+     * Update isSnakeNear by scanning the square of radius visibleRatio around the ant.
+     * Runs once per AI tick, after the ant has moved.
+     */
+    sense(board) {
+        const ratio = this.visibleRatio;
+
+        for (let y = this.coordY - ratio; y < this.coordY + ratio; y++) {
+            for (let x = this.coordX - ratio; x < this.coordX + ratio; x++) {
+                const cell = board.getCell(y, x);
+                if (cell && cell.snake > 0) {
+                    this.isSnakeNear = true;
+                    return;
+                }
+            }
+        }
+
+        this.isSnakeNear = false;
     }
 
     move(y, x, isReflectable) {
