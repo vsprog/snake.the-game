@@ -1,6 +1,7 @@
 <!doctype html>
 <html>
   <head>
+    <meta charset="utf-8">
     <title>Snake in pure HTML/JavaScript/CSS</title>
     <link rel="stylesheet" href="style.css">
     <script type="module" src="main.js"></script>
@@ -17,46 +18,46 @@
 
       <div class="container__layer container__layer_pause hidden">
         <div class="layer__panel">
-          <p class="layer__title">Пауза</p>
-          <p class="layer__hint">Клик или Esc — продолжить</p>
-          <button type="button" class="layer__menu-btn">В меню</button>
+          <p class="layer__title">Paused</p>
+          <p class="layer__hint">Click or Esc to resume</p>
+          <button type="button" class="layer__menu-btn">Main Menu</button>
         </div>
       </div>
 
       <div class="container__layer container__layer_death hidden">
         <div class="layer__panel">
-          <p class="layer__title">Игра окончена</p>
+          <p class="layer__title">Game Over</p>
           <p class="layer__score"></p>
-          <p class="layer__hint">Клик или Esc — в меню</p>
+          <p class="layer__hint">Click or Esc to return to menu</p>
         </div>
       </div>
 
       <div class="container__menu">
         <h1>Simple Snake</h1>
-        <p class="menu__subtitle">Выбери сложность и нажми «Старт»</p>
+        <p class="menu__subtitle">Pick a difficulty and press Start</p>
 
-        <div class="menu__difficulties" role="group" aria-label="Сложность">
-          <button type="button" class="difficulty-btn" data-difficulty="easy">Легко</button>
-          <button type="button" class="difficulty-btn is-active" data-difficulty="normal">Нормально</button>
-          <button type="button" class="difficulty-btn" data-difficulty="hardcore">Хардкор</button>
+        <div class="menu__difficulties" role="group" aria-label="Difficulty">
+          <button type="button" class="difficulty-btn" data-difficulty="easy">Easy</button>
+          <button type="button" class="difficulty-btn is-active" data-difficulty="normal">Normal</button>
+          <button type="button" class="difficulty-btn" data-difficulty="hardcore">Hardcore</button>
         </div>
 
-        <button type="button" class="menu__start">Старт</button>
+        <button type="button" class="menu__start">Start</button>
 
         <div class="menu__leaderboard">
-          <h2>Таблица лидеров</h2>
+          <h2>Leaderboard</h2>
           <table class="leaderboard">
             <thead>
               <tr>
                 <th>#</th>
-                <th>Очки</th>
-                <th>Сложность</th>
-                <th>Дата</th>
+                <th>Score</th>
+                <th>Difficulty</th>
+                <th>Date</th>
               </tr>
             </thead>
             <tbody id="leaderboard-body"></tbody>
           </table>
-          <p class="leaderboard__empty">Пока нет рекордов</p>
+          <p class="leaderboard__empty">No scores yet</p>
         </div>
       </div>
     </div>

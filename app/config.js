@@ -36,19 +36,19 @@ export const WALL_CONFIG = {
  */
 export const DIFFICULTIES = {
   easy: {
-    label: 'Легко',
+    label: 'Easy',
     wallFrequency: 10,
     antSpeedFactor: 1.5,
     antVisibleRatio: 10,
   },
   normal: {
-    label: 'Нормально',
+    label: 'Normal',
     wallFrequency: 5,
     antSpeedFactor: 1,
     antVisibleRatio: 15,
   },
   hardcore: {
-    label: 'Хардкор',
+    label: 'Hardcore',
     wallFrequency: 2,
     antSpeedFactor: 0.65,
     antVisibleRatio: 20,

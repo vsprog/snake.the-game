@@ -119,7 +119,7 @@ export default class Game {
     this._leaderboard.render();
 
     const finalScore = document.querySelector('.layer__score');
-    if (finalScore) finalScore.innerText = `Очки: ${this._score}`;
+    if (finalScore) finalScore.innerText = `Score: ${this._score}`;
 
     this._score = 0;
     this._snake = null;

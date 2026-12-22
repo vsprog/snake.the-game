@@ -5,7 +5,7 @@ export default class Lee {
     }
 
     /**
-     * Возвращает путь в виде массива координат
+     * Returns the path as an array of coordinates
      */
     pathFinder(y1, x1, y2, x2) {
         this._waveMaker(y1, x1, y2, x2);

@@ -70,13 +70,13 @@ export default class Leaderboard {
     if (empty) empty.classList.toggle('hidden', this._entries.length > 0);
 
     const best = document.querySelector('#best');
-    if (best) best.innerText = `Рекорд: ${this.best()}`;
+    if (best) best.innerText = `Best: ${this.best()}`;
   }
 
   _formatDate(timestamp) {
     const date = new Date(timestamp);
 
-    return Number.isNaN(date.getTime()) ? '—' : date.toLocaleDateString();
+    return Number.isNaN(date.getTime()) ? '-' : date.toLocaleDateString('en-US');
   }
 
   _load() {
